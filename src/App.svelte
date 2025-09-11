@@ -2,30 +2,60 @@
   import svelteLogo from './assets/svelte.svg'
   import viteLogo from '/vite.svg'
   import Counter from './lib/Counter.svelte'
+
+  import { BeaconWallet } from "@taquito/beacon-wallet";
+  import { NetworkType } from "@airgap/beacon-types";
+  import { TezosToolkit } from "@taquito/taquito";
+
+  const rpcUrl = "https://ghostnet.ecadinfra.com";
+  const Tezos = new TezosToolkit(rpcUrl);
+
+  let wallet;
+  let address;
+  let balance;
+
+  const connectWallet = async () => {
+    const newWallet = new BeaconWallet({
+      name: "Simple dApp tutorial",
+      network: {
+      type: NetworkType.GHOSTNET,
+    },
+    });
+    await newWallet.requestPermissions();
+    address = await newWallet.getPKH();
+    getWalletBalance(address);
+    wallet = newWallet;
+  };
+
+  const disconnectWallet = () => {
+    wallet.client.clearActiveAccount();
+    wallet = undefined;
+  };
+
+  const getWalletBalance = async (walletAddress) => {
+    const balanceMutez = await Tezos.tz.getBalance(walletAddress);
+    balance = balanceMutez.div(1000000).toFormat(2);
+  };
 </script>
 
 <main>
-  <div>
-    <a href="https://vite.dev" target="_blank" rel="noreferrer">
-      <img src={viteLogo} class="logo" alt="Vite Logo" />
-    </a>
-    <a href="https://svelte.dev" target="_blank" rel="noreferrer">
-      <img src={svelteLogo} class="logo svelte" alt="Svelte Logo" />
-    </a>
-  </div>
-  <h1>Vite + Svelte</h1>
-
+  <h1>Tezos bank dApp</h1>
+  
   <div class="card">
-    <Counter />
+    {#if wallet}
+      <p>The address of the connected wallet is {address}.</p>
+      <p>Its balance in tez is {balance}.</p>
+      <p>To get tez, go to <a href="https://faucet.ghostnet.teztnets.com/" target="_blank">
+        https://faucet.ghostnet.teztnets.com/
+        </a>.
+      </p>
+      <p>
+        <button on:click={disconnectWallet}> Disconnect wallet </button>
+      </p>
+    {:else}
+      <button on:click={connectWallet}> Connect wallet </button>
+    {/if}
   </div>
-
-  <p>
-    Check out <a href="https://github.com/sveltejs/kit#readme" target="_blank" rel="noreferrer">SvelteKit</a>, the official Svelte app framework powered by Vite!
-  </p>
-
-  <p class="read-the-docs">
-    Click on the Vite and Svelte logos to learn more
-  </p>
 </main>
 
 <style>
