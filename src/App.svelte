@@ -18,6 +18,8 @@
   let depositAmount = 1;
   let depositButtonActive = false;
   let depositButtonLabel = "Deposit";
+  let withdrawButtonActive = false;
+  let withdrawButtonLabel = "Withdraw";
 
   const connectWallet = async () => {
     const newWallet = new BeaconWallet({
@@ -31,6 +33,7 @@
     getWalletBalance(address);
     wallet = newWallet;
     depositButtonActive = true;
+    withdrawButtonActive = true;
   };
 
   const disconnectWallet = () => {
@@ -76,6 +79,38 @@
     depositButtonActive = true;
     depositButtonLabel = "Deposit";
   };
+
+  const withdraw = async () => {
+    withdrawButtonActive = false;
+    withdrawButtonLabel = "Withdrawing...";
+
+    Tezos.setWalletProvider(wallet);
+    const contract = await Tezos.wallet.at(contractAddress);
+
+    const transactionParams = await contract.methods
+      .withdraw()
+      .toTransferParams();
+    const estimate = await Tezos.estimate.transfer(transactionParams);
+
+    const operation = await Tezos.wallet
+      .transfer({
+        ...transactionParams,
+        ...estimate,
+      })
+      .send();
+
+    console.log(`Waiting for ${operation.opHash} to be confirmed...`);
+
+    await operation.confirmation(2);
+
+    console.log(
+      `Operation injected: https://ghost.tzstats.com/${operation.opHash}`
+    );
+
+    await getWalletBalance(address);
+    withdrawButtonActive = true;
+    withdrawButtonLabel = "Withdraw";
+  }
 </script>
 
 <main>
@@ -95,6 +130,11 @@
         <input type="number" bind:value={depositAmount} min="1" max="100" />
         <input type="range" bind:value={depositAmount} min="1" max="100" />
         <button on:click={deposit} disabled={!depositButtonActive}> {depositButtonLabel} </button>
+      </p>
+
+      <p>
+        Withdraw tez:
+        <button on:click={withdraw} disabled={!withdrawButtonActive}> {withdrawButtonLabel} </button>
       </p>
 
       <p>
