@@ -9,10 +9,15 @@
 
   const rpcUrl = "https://ghostnet.ecadinfra.com";
   const Tezos = new TezosToolkit(rpcUrl);
+  const contractAddress = "KT1R4i4qEaxF7v3zg1M8nTeyrqk8JFmdGLuu";
 
   let wallet;
   let address;
   let balance;
+
+  let depositAmount = 1;
+  let depositButtonActive = false;
+  let depositButtonLabel = "Deposit";
 
   const connectWallet = async () => {
     const newWallet = new BeaconWallet({
@@ -25,6 +30,7 @@
     address = await newWallet.getPKH();
     getWalletBalance(address);
     wallet = newWallet;
+    depositButtonActive = true;
   };
 
   const disconnectWallet = () => {
@@ -35,6 +41,40 @@
   const getWalletBalance = async (walletAddress) => {
     const balanceMutez = await Tezos.tz.getBalance(walletAddress);
     balance = balanceMutez.div(1000000).toFormat(2);
+  };
+
+  const deposit = async () => {
+  depositButtonActive = false;
+  depositButtonLabel = "Depositing...";
+
+  Tezos.setWalletProvider(wallet);
+  const contract = await Tezos.wallet.at(contractAddress);
+
+  const transactionParams = await contract.methods
+    .deposit()
+    .toTransferParams({
+      amount: depositAmount,
+    });
+  const estimate = await Tezos.estimate.transfer(transactionParams);
+
+  const operation = await Tezos.wallet
+      .transfer({
+        ...transactionParams,
+        ...estimate,
+      })
+      .send();
+
+    console.log(`Waiting for ${operation.opHash} to be confirmed...`);
+
+    await operation.confirmation(2);
+
+    console.log(
+      `Operation injected: https://ghost.tzstats.com/${operation.opHash}`
+    );
+
+    await getWalletBalance(address);
+    depositButtonActive = true;
+    depositButtonLabel = "Deposit";
   };
 </script>
 
@@ -49,6 +89,14 @@
         https://faucet.ghostnet.teztnets.com/
         </a>.
       </p>
+
+      <p>
+        Deposit tez:
+        <input type="number" bind:value={depositAmount} min="1" max="100" />
+        <input type="range" bind:value={depositAmount} min="1" max="100" />
+        <button on:click={deposit} disabled={!depositButtonActive}> {depositButtonLabel} </button>
+      </p>
+
       <p>
         <button on:click={disconnectWallet}> Disconnect wallet </button>
       </p>
