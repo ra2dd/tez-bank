@@ -14,6 +14,7 @@
   let wallet;
   let address;
   let balance;
+  let bankBalance;
 
   let depositAmount = 1;
   let depositButtonActive = false;
@@ -32,6 +33,7 @@
     address = await newWallet.getPKH();
     getWalletBalance(address);
     wallet = newWallet;
+    await getBankBalance(address);
     depositButtonActive = true;
     withdrawButtonActive = true;
   };
@@ -76,6 +78,7 @@
     );
 
     await getWalletBalance(address);
+    await getBankBalance(address);
     depositButtonActive = true;
     depositButtonLabel = "Deposit";
   };
@@ -108,8 +111,16 @@
     );
 
     await getWalletBalance(address);
+    await getBankBalance(address);
     withdrawButtonActive = true;
     withdrawButtonLabel = "Withdraw";
+  }
+
+  const getBankBalance = async (walletAddress) => {
+    const contract = await Tezos.wallet.at(contractAddress);
+    const storage = await contract.storage();
+    const balanceMutez = await storage.get(walletAddress);
+    bankBalance = isNaN(balanceMutez) ? 0 : balanceMutez / 1000000;
   }
 </script>
 
@@ -119,7 +130,8 @@
   <div class="card">
     {#if wallet}
       <p>The address of the connected wallet is {address}.</p>
-      <p>Its balance in tez is {balance}.</p>
+      <p>Your wallet balance in tez is {balance}.</p>
+      <p>Its balance in the bank is {bankBalance}.</p>
       <p>To get tez, go to <a href="https://faucet.ghostnet.teztnets.com/" target="_blank">
         https://faucet.ghostnet.teztnets.com/
         </a>.
